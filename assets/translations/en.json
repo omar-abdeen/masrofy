@@ -32,7 +32,7 @@
 
   "nav_home": "Home",
   "nav_reports": "Reports",
-  "nav_transactions": "Transactions",
+  "nav_expenses": "Expenses",
   "nav_more": "More",
 
   "home_greeting": "Hello, {}",

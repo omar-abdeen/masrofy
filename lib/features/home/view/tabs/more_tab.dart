@@ -10,11 +10,18 @@ import 'package:masrofy/core/themes/app_theme.dart';
 import 'package:masrofy/core/themes/theme_mode_provider.dart';
 import 'package:masrofy/features/auth/providers/auth_provider.dart';
 
-class MoreTab extends ConsumerWidget {
+class MoreTab extends ConsumerStatefulWidget {
   const MoreTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MoreTab> createState() => _MoreTabState();
+}
+
+class _MoreTabState extends ConsumerState<MoreTab> {
+  final GlobalKey _themeIconKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = context.isDarkMode;
     final user = ref.watch(firebaseAuthProvider).currentUser;
 
@@ -38,38 +45,41 @@ class MoreTab extends ConsumerWidget {
             clipper: const ThemeSwitcherCircleClipper(),
             builder: (switcherContext) {
               return ListTile(
-                leading: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  transitionBuilder: (child, animation) => RotationTransition(
-                    turns: animation,
-                    child: FadeTransition(opacity: animation, child: child),
-                  ),
-                  child: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-                    key: ValueKey(isDark),
+                leading: SizedBox(
+                  key: _themeIconKey,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      isDark
+                          ? Icons.light_mode_rounded
+                          : Icons.dark_mode_rounded,
+                      key: ValueKey(isDark),
+                    ),
                   ),
                 ),
                 title: Text('more_theme'.tr()),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isDark ? 'theme_dark'.tr() : 'theme_light'.tr(),
-                      style: context.textTheme.bodySmall,
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      isDark
-                          ? Icons.nights_stay_rounded
-                          : Icons.wb_sunny_rounded,
-                    ),
-                  ],
-                ),
                 onTap: () {
                   final nextIsDark = !isDark;
+                  final switcherRenderBox = switcherContext.findRenderObject();
+                  final iconRenderBox = _themeIconKey.currentContext
+                      ?.findRenderObject();
+                  final offset =
+                      switcherRenderBox is RenderBox &&
+                          iconRenderBox is RenderBox
+                      ? switcherRenderBox.globalToLocal(
+                          iconRenderBox.localToGlobal(
+                            iconRenderBox.size.center(Offset.zero),
+                          ),
+                        )
+                      : null;
                   ThemeSwitcher.of(switcherContext).changeTheme(
                     theme: nextIsDark ? AppTheme.dark : AppTheme.light,
                     isReversed: !nextIsDark,
+                    offset: offset,
                   );
                   ref
                       .read(themeModeProvider.notifier)

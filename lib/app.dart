@@ -33,7 +33,7 @@ class MyApp extends ConsumerWidget {
 
           return ThemeProvider(
             initTheme: isDark ? AppTheme.dark : AppTheme.light,
-            duration: const Duration(milliseconds: 700),
+            duration: const Duration(milliseconds: 800),
             builder: (context, myTheme) {
               return MaterialApp.router(
                 onGenerateTitle: (_) => 'appTitle'.tr(),

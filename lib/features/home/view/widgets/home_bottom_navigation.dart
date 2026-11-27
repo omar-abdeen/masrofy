@@ -37,7 +37,7 @@ class HomeBottomNavigation extends StatelessWidget {
       _NavItem(
         icon: Icons.receipt_long_outlined,
         activeIcon: Icons.receipt_long_rounded,
-        label: 'nav_transactions'.tr(),
+        label: 'nav_expenses'.tr(),
       ),
       _NavItem(
         icon: Icons.more_horiz_rounded,
