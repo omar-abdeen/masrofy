@@ -1,0 +1,236 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users/{userId}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required, immutable) - Firebase Auth UID, must match doc ID
+//   - name: string (required, max 100 chars) - Display name
+//   - email: string (required, max 320 chars) - Email address (PII)
+//   - photoURL: string (required, max 2048 chars) - Profile photo URL
+//
+// Subcollection: users/{userId}/expense_entries/{entryId}
+// Document ID: Auto-generated
+// Fields:
+//   - title: string (required, max 200 chars)
+//   - description: string (required, max 1000 chars)
+//   - amount: number (required, >= 0)
+//   - date: timestamp (required)
+//   - month: int (required, 1-12)
+//   - year: int (required, 1900-2100)
+//   - category: string (required, one of: food, shopping, transport, bills,
+//                entertainment, health, other)
+//
+// Subcollection: users/{userId}/income_entries/{entryId}
+// Document ID: Auto-generated
+// Fields:
+//   - title: string (required, max 200 chars)
+//   - description: string (required, max 1000 chars)
+//   - amount: number (required, >= 0)
+//   - month: int (required, 1-12)
+//   - year: int (required, 1900-2100)
+//   - category: string (required, one of: salary, freelance, investment,
+//                bonus, other)
+//   - date: timestamp (required)
+//
+// Subcollection: users/{userId}/goals/{goalId}
+// Document ID: Auto-generated
+// Fields:
+//   - title: string (required, max 200 chars)
+//   - current: number (required, >= 0)
+//   - target: number (required, > 0)
+//   - date: timestamp (required)
+//
+// Subcollection: users/{userId}/debts/{debtId}
+// Document ID: Auto-generated
+// Fields:
+//   - title: string (required, max 200 chars)
+//   - creditor: string (required, max 200 chars)
+//   - totalAmount: number (required, > 0)
+//   - paidAmount: number (required, >= 0)
+//   - paidAmount must not exceed totalAmount
+//   - date: timestamp (required)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Default Deny: Block all reads and writes at the root level
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns this path segment
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate required fields exist in the incoming document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string field type and length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate that specified immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // --- User Profile Validator ---
+    function isValidUser() {
+      let data = request.resource.data;
+      return hasRequiredFields(['uid', 'name', 'email', 'photoURL']) &&
+             hasOnlyAllowedFields(['uid', 'name', 'email', 'photoURL']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 320 &&
+             data.photoURL is string && data.photoURL.size() <= 2048;
+    }
+
+    // --- Expense Entry Validator ---
+    function isValidExpenseEntry() {
+      let data = request.resource.data;
+      let validCategories = ['food', 'shopping', 'transport', 'bills',
+                             'entertainment', 'health', 'other'];
+      return hasRequiredFields(['title', 'description', 'amount', 'date',
+                                'month', 'year', 'category']) &&
+             hasOnlyAllowedFields(['title', 'description', 'amount', 'date',
+                                   'month', 'year', 'category']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is timestamp &&
+             data.month is int && data.month >= 1 && data.month <= 12 &&
+             data.year is int && data.year >= 1900 && data.year <= 2100 &&
+             data.category is string && data.category in validCategories;
+    }
+
+    // --- Income Entry Validator ---
+    function isValidIncomeEntry() {
+      let data = request.resource.data;
+      let validCategories = ['salary', 'freelance', 'investment', 'bonus', 'other'];
+      return hasRequiredFields(['title', 'description', 'amount',
+                                'date', 'month', 'year', 'category']) &&
+             hasOnlyAllowedFields(['title', 'description', 'amount',
+                                   'date', 'month', 'year', 'category']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is timestamp &&
+             data.month is int && data.month >= 1 && data.month <= 12 &&
+             data.year is int && data.year >= 1900 && data.year <= 2100 &&
+             data.category is string && data.category in validCategories;
+    }
+
+    // --- Goal Validator ---
+    function isValidGoal() {
+      let data = request.resource.data;
+      return hasRequiredFields(['title', 'current', 'target', 'date']) &&
+             hasOnlyAllowedFields(['title', 'current', 'target', 'date']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.current is number && data.current >= 0 &&
+             data.target is number && data.target > 0 &&
+             data.date is timestamp;
+    }
+
+    // --- Debt Validator ---
+    function isValidDebt() {
+      let data = request.resource.data;
+      return hasRequiredFields(['title', 'creditor', 'totalAmount', 'paidAmount', 'date']) &&
+             hasOnlyAllowedFields(['title', 'creditor', 'totalAmount', 'paidAmount', 'date']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.creditor is string && data.creditor.size() > 0 && data.creditor.size() <= 200 &&
+             data.totalAmount is number && data.totalAmount > 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.paidAmount <= data.totalAmount &&
+             data.date is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+
+      // --- User Profile ---
+      // Read: Only the owner can read their own profile (contains PII: email)
+      allow read: if isOwner(userId);
+
+      // Create: Owner only, uid must match auth uid and doc path userId
+      allow create: if isOwner(userId) &&
+                       isValidUser() &&
+                       request.resource.data.uid == request.auth.uid;
+
+      // Update: Owner only, uid field is immutable, data must remain valid
+      allow update: if isOwner(userId) &&
+                       isValidUser() &&
+                       areImmutableFieldsUnchanged(['uid']) &&
+                       request.resource.data.uid == request.auth.uid;
+
+      // Delete: Disallowed — users cannot delete their own profile document
+      allow delete: if false;
+
+      // --- Expense Entries ---
+      match /expense_entries/{entryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidExpenseEntry();
+        allow update: if isOwner(userId) && isValidExpenseEntry();
+        allow delete: if isOwner(userId);
+      }
+
+      // --- Income Entries ---
+      match /income_entries/{entryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidIncomeEntry();
+        allow update: if isOwner(userId) && isValidIncomeEntry();
+        allow delete: if isOwner(userId);
+      }
+
+      // --- Goals ---
+      match /goals/{goalId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidGoal();
+        allow update: if isOwner(userId) && isValidGoal();
+        allow delete: if isOwner(userId);
+      }
+
+      // --- Debts ---
+      match /debts/{debtId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDebt();
+        allow update: if isOwner(userId) && isValidDebt();
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
